@@ -20,7 +20,7 @@ exports.sendMessage = async (req, res) => {
     // Update last message in chat
     await Chat.findByIdAndUpdate(chatId, { lastMessage: message._id });
 
-    const populated = await message.populate('sender', 'username profilePic');
+    const populated = await message.populate('sender', 'username avatar');
 
     res.status(201).json({ success: true, message: populated });
   } catch (error) {
@@ -40,7 +40,7 @@ exports.getMessages = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const messages = await Message.find({ chatId: req.params.chatId })
-      .populate('sender', 'username profilePic')
+      .populate('sender', 'username avatar')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit);

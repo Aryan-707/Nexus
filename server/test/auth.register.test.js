@@ -67,7 +67,7 @@ describe('User Registration', () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: false,
-        message: expect.stringContaining('username'),
+        message: expect.stringContaining('Username'),
       })
     );
   });

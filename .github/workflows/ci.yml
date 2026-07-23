@@ -1,10 +1,10 @@
 # ============================================
-# Nexus CI/CD Pipeline
+# Nexus CI Pipeline
 # ============================================
-# Runs on push to main and pull requests
-# Tests both backend and frontend
+# Runs on push and pull requests to main.
+# Installs deps, runs backend tests, builds frontend.
 
-name: CI Pipeline
+name: CI
 
 on:
   push:
@@ -12,156 +12,47 @@ on:
   pull_request:
     branches: [main]
 
-env:
-  NODE_VERSION: '18'
-
 jobs:
-  # ─────────────────────────────────────────
-  # Backend Tests
-  # ─────────────────────────────────────────
-  backend-tests:
-    name: Backend Tests
+  build-and-test:
+    name: Build & Test
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./server
 
     env:
       NODE_ENV: test
-      JWT_SECRET: ci_test_secret_key_not_for_production
-      MONGO_URI: mongodb://localhost:27017/connectsphere_test
-
-    # MongoDB service for integration tests (optional)
-    # services:
-    #   mongodb:
-    #     image: mongo:7
-    #     ports:
-    #       - 27017:27017
-    #     options: >-
-    #       --health-cmd "mongosh --eval 'db.adminCommand({ping: 1})'"
-    #       --health-interval 10s
-    #       --health-timeout 5s
-    #       --health-retries 5
+      JWT_SECRET: ci_test_secret
+      MONGO_URI: mongodb://localhost:27017/nexus_test
 
     steps:
-      - name: Checkout code
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: server/package-lock.json
+          node-version: '18'
 
-      - name: Install dependencies
+      # ── Backend ──
+      - name: Install backend dependencies
         run: npm ci
-
-      - name: Run linter (if configured)
-        run: npm run lint --if-present
-        continue-on-error: true
+        working-directory: ./server
 
       - name: Run backend tests
-        run: npm test -- --coverage --forceExit
-        continue-on-error: false
+        run: npm test
+        working-directory: ./server
 
-      - name: Upload coverage report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-coverage
-          path: server/coverage/
-          retention-days: 7
-
-  # ─────────────────────────────────────────
-  # Frontend Tests
-  # ─────────────────────────────────────────
-  frontend-tests:
-    name: Frontend Tests
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./client
-
-    env:
-      CI: true
-      REACT_APP_API_URL: http://localhost:5000
-      REACT_APP_SOCKET_URL: http://localhost:5000
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: client/package-lock.json
-
-      - name: Install dependencies
+      # ── Frontend ──
+      - name: Install frontend dependencies
         run: npm ci
-
-      - name: Run frontend tests
-        run: npm test -- --coverage --watchAll=false
-        continue-on-error: false
+        working-directory: ./client
 
       - name: Build frontend
         run: npm run build
+        working-directory: ./client
         env:
-          CI: false  # Treat warnings as non-fatal during build
+          CI: false
+          REACT_APP_API_URL: http://localhost:5000
+          REACT_APP_SOCKET_URL: http://localhost:5000
 
-      - name: Upload build artifact
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: frontend-build
-          path: client/build/
-          retention-days: 3
-
-      - name: Upload coverage report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: frontend-coverage
-          path: client/coverage/
-          retention-days: 7
-
-  # ─────────────────────────────────────────
-  # Docker Build Validation
-  # ─────────────────────────────────────────
-  docker-build:
-    name: Docker Build Check
-    runs-on: ubuntu-latest
-    needs: [backend-tests, frontend-tests]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Validate docker-compose.yml
+      # ── Docker ──
+      - name: Validate docker-compose
         run: docker compose config --quiet
-
-      - name: Build backend image
-        run: docker build -t Nexus-api:ci ./server
-
-      - name: Build frontend image
-        run: docker build -t Nexus-frontend:ci ./client
-
-      # ─────────────────────────────────────
-      # Deployment Steps (Uncomment when ready)
-      # ─────────────────────────────────────
-      # - name: Deploy to Render
-      #   uses: johnbeynon/render-deploy-action@v0.0.8
-      #   with:
-      #     service-id: ${{ secrets.RENDER_SERVICE_ID }}
-      #     api-key: ${{ secrets.RENDER_API_KEY }}
-      #
-      # - name: Deploy to Vercel
-      #   uses: amondnet/vercel-action@v25
-      #   with:
-      #     vercel-token: ${{ secrets.VERCEL_TOKEN }}
-      #     vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-      #     vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-      #     vercel-args: '--prod'

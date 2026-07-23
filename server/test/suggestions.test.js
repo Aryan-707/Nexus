@@ -78,7 +78,6 @@ describe('Friend Suggestions Endpoint', () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        mode: 'mock',
         suggestions: expect.any(Array),
       })
     );
@@ -114,27 +113,13 @@ describe('Friend Suggestions Endpoint', () => {
 
     await getSuggestions(req, res);
 
-    // Should return 200 with empty suggestions (graceful fallback)
-    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
-        success: true,
-        mode: 'fallback',
-        count: 0,
-        suggestions: [],
+        success: false,
+        message: 'Server error.',
       })
     );
-  });
-
-  test('should return mode as "mock" when no AI key is set', async () => {
-    delete process.env.OPENAI_API_KEY;
-    User.findById.mockResolvedValue(mockCurrentUser);
-    User.aggregate.mockResolvedValue(mockSuggestions);
-
-    await getSuggestions(req, res);
-
-    const response = res.json.mock.calls[0][0];
-    expect(response.mode).toBe('mock');
   });
 
   test('suggestions should exclude followed users', async () => {

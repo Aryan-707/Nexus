@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './AuthPage.css';
 import { FaEye, FaEyeSlash, FaUser, FaLock, FaEnvelope } from 'react-icons/fa';
-import logo from '../../assets/logo.png'; // Update path to your logo
+import logo from '../../assets/logo.png';
+
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 
 const AuthPage = () => {
     const [isLoginForm, setIsLoginForm] = useState(true);
@@ -75,16 +77,37 @@ const AuthPage = () => {
         return Object.keys(newErrors).length === 0;
     };
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
+    const [loading, setLoading] = useState(false);
+    const [apiError, setApiError] = useState('');
 
-        if (validateForm()) {
-            // Simulate API call
-            setTimeout(() => {
-                console.log('Form submitted:', formData);
-                // Redirect to home page on successful login/register
-                navigate('/home');
-            }, 1500);
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (!validateForm()) return;
+
+        setLoading(true);
+        setApiError('');
+        try {
+            const endpoint = isLoginForm ? '/api/auth/login' : '/api/auth/register';
+            const body = isLoginForm
+                ? { email: formData.email, password: formData.password }
+                : { username: formData.username, email: formData.email, password: formData.password };
+
+            const res = await fetch(`${API_URL}${endpoint}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+            const data = await res.json();
+
+            if (!data.success) throw new Error(data.message);
+
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('user', JSON.stringify(data.user));
+            navigate('/home');
+        } catch (err) {
+            setApiError(err.message || 'Something went wrong.');
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -141,11 +164,9 @@ const AuthPage = () => {
                                     {errors.password && <span className="error-message">{errors.password}</span>}
                                 </div>
 
-                                <div className="forgot-password">
-                                    <a href="/forgot-password">Forgot Password?</a>
-                                </div>
+                                {apiError && <div className="error-message" style={{textAlign:'center',marginBottom:'0.5rem'}}>{apiError}</div>}
 
-                                <button type="submit" className="submit-btn">Sign In</button>
+                                <button type="submit" className="submit-btn" disabled={loading}>{loading ? 'Signing in…' : 'Sign In'}</button>
                             </form>
 
                             <div className="form-switch">

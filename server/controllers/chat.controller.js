@@ -9,20 +9,14 @@ exports.createChat = async (req, res) => {
   try {
     const { receiverId } = req.body;
 
-    // Check if chat already exists
     let chat = await Chat.findOne({
       members: { $all: [req.user._id, receiverId] },
-    }).populate('members', 'username profilePic');
+    }).populate('members', 'username avatar');
 
-    if (chat) {
-      return res.status(200).json({ success: true, chat });
-    }
+    if (chat) return res.status(200).json({ success: true, chat });
 
-    chat = await Chat.create({
-      members: [req.user._id, receiverId],
-    });
-
-    const populated = await chat.populate('members', 'username profilePic');
+    chat = await Chat.create({ members: [req.user._id, receiverId] });
+    const populated = await chat.populate('members', 'username avatar');
 
     res.status(201).json({ success: true, chat: populated });
   } catch (error) {
@@ -37,10 +31,8 @@ exports.createChat = async (req, res) => {
  */
 exports.getUserChats = async (req, res) => {
   try {
-    const chats = await Chat.find({
-      members: { $in: [req.user._id] },
-    })
-      .populate('members', 'username profilePic')
+    const chats = await Chat.find({ members: { $in: [req.user._id] } })
+      .populate('members', 'username avatar')
       .populate('lastMessage')
       .sort({ updatedAt: -1 });
 
